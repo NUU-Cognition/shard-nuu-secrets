@@ -1,5 +1,5 @@
 ---
-description: "The store model and the project mapping: store files and groups, identities and the key selection order, the project index, secret names by store project, the shared project, links and implicit refs, declared environments, tags, expiry dates, the change log and moved refs, the vault, secrets.toml and secrets.local.toml entries, targets, literals, the environments (each reads only its own store file), the block of .env.local that secrets pull writes, and what goes in the store"
+description: "The store model and the project mapping: store files and groups, identities and the key selection order, the project index, secret names by store project, the shared project, links and implicit refs, declared environments, tags, expiry dates, the change log and moved refs, the vault, secrets.toml and secrets.local.toml entries, targets, literals, the environments (each reads only its own store file), the block of .env.local that secrets pull writes, what goes in the store, and the writes that an agent can run (with the gates of the rules: masking for each value and vault text, a reason in the task for a removal)"
 ---
 
 # Knowledge: Store Model and Project Mapping
@@ -15,7 +15,7 @@ One team has one store: a private Git repository. Each value in it is encrypted.
 | `store.toml` | The store format: one line, `format = 2`. The CLI reads it before each read of values and each write, and refuses a store of another format (`STORE_FORMAT`). A store with no `store.toml` has the store format 1 (the previous version). Plaintext. | — |
 | `recipients.toml` | The recipients (age public keys) and their groups. Plaintext. | — |
 | `.sops.yaml` | The SOPS policy. The CLI makes it from `recipients.toml`. | — |
-| `.gitleaks.toml` | The gitleaks configuration. The CLI makes it. It keeps the default rules of gitleaks and allows only the recipient key lines of `recipients.toml` (`key = "age1…"`). A token in another file, and any other token in `recipients.toml`, is still a finding. The secret scan of the CLI uses the same generated text, but it does not read this file. An existing store needs one `secrets store fix-config` by the operator to get the text of canon `35ecaba` ([[dev-knw-nsec-cli]] § The config of stores). | — |
+| `.gitleaks.toml` | The gitleaks configuration. The CLI makes it. It keeps the default rules of gitleaks and allows only the recipient key lines of `recipients.toml` (`key = "age1…"`). A token in another file, and any other token in `recipients.toml`, is still a finding. The secret scan of the CLI uses the same generated text, but it does not read this file. An existing store needs one `secrets store fix-config` (a store write) to get the text of canon `35ecaba` ([[dev-knw-nsec-cli]] § The config of stores). | — |
 | `README.md`, `.gitignore` | Plain files of the store. | — |
 | `dev.enc.yaml` | The development values. | `dev` |
 | `preview.enc.yaml` | The preview values. `preview` reads only this file. | `dev` |
@@ -35,7 +35,7 @@ One team has one store: a private Git repository. Each value in it is encrypted.
 - Before each decrypt, the CLI reads the store file itself and checks its SOPS metadata. The same check runs before each decrypt of a vault file. A key of another system (`kms`, `gcp_kms`, `hckms`, `azure_kv`, `hc_vault`, `pgp`, or `key_groups` that is not empty), an unknown metadata key, a YAML problem, or no SOPS metadata stops the read before SOPS runs (`UNSAFE_STORE` for a store file, `UNSAFE_VAULT` for a vault file). Only age keys open a store file ([[dev-knw-nsec-cli]] § The check of the SOPS metadata before each decrypt).
 - The SOPS metadata of each store file (`version`, `lastmodified`, `mac`, the `age` entries, and `encrypted_regex`) must have the form that SOPS writes. A store write stops on a field in another form (`UNSAFE_STORE` before the write, `UNSAFE_RESULT` after a SOPS write). The message names the field, never its value.
 - The store clone is a cache that the CLI owns. A refresh (`pull`, `export`, `plan` without `--offline`, `push`, `store sync`, `doctor --online`) fetches it and resets it to the remote.
-- A write that changes the store makes one Git commit and one push. A write with no change makes no commit. The operator does the writes, also `store fix-config` and `store remove` (see [[dev-knw-nsec-rules]] § Rule 5).
+- A write that changes the store makes one Git commit and one push. A write with no change makes no commit. An agent can run each write, also `store fix-config` and `store remove`, with the gates of [[dev-knw-nsec-rules]] § Rule 5.
 - Before a store commit, the CLI scans the exact bytes of the change unless gitleaks is missing or `SECRETS_GITLEAKS=0`. No Git hook runs in the store clone. The scan does not cover a manual commit in another checkout, so the team changes the store only through `secrets`. See [[dev-knw-nsec-cli]] § The secret scan of store commits and [[dev-knw-nsec-rules]] § Rule 10.
 
 You never open these files. The CLI reads them for you. See [[dev-knw-nsec-rules]] § Rule 4.
@@ -70,7 +70,7 @@ The agent rules for identities are in [[dev-knw-nsec-rules]] § Rule 12. The set
 
 - An entry has the path of the `secrets.toml`, the project name, the store name, the project identity (step 4), and the last time that a command loaded the file. It holds no value.
 - `secrets project list` shows each entry with a state: `ok`, `missing` (the path does not exist), `linked` (the path has a symbolic link: its identity does not apply), or `duplicate` (another entry is for the same file, for example another letter case or Unicode form of the path on macOS).
-- `secrets project forget <name|path>` removes the entries of a project. It changes no project file. It is an operator command ([[dev-knw-nsec-rules]] § Rule 5): an entry can hold the project identity.
+- `secrets project forget <name|path>` removes the entries of a project. It changes no project file. It needs a reason in the task ([[dev-knw-nsec-rules]] § Rule 5): an entry can hold the project identity.
 
 ## Secret names
 
@@ -89,7 +89,7 @@ A secret name is `<project>/<VARIABLE>`, for example `nuu-track/CLERK_SECRET_KEY
 Each store project matches one local `secrets.toml`: the project of `nuu-track/CLERK_SECRET_KEY` is the project with `[project] name = "nuu-track"`.
 
 - **The shared project.** A secret in `shared` is the only copy of a value that two or more projects use. Each of these projects links to it. No `secrets.toml` can have the name `shared` (in any letter case).
-- **One copy of a value.** When a second project needs a value that one project already has, the value moves to `shared` (`secrets mv <project>/<VARIABLE> shared/<VARIABLE>`), and each project links to it. The operator decides and runs the move ([[dev-knw-nsec-rules]] § Rule 13). Never write a second copy of the value in another project.
+- **One copy of a value.** When a second project needs a value that one project already has, the value moves to `shared` (`secrets mv <project>/<VARIABLE> shared/<VARIABLE>`), and each project links to it. An agent can run the move when the task needs it. When the move changes the refs of projects outside the task, ask the operator first ([[dev-knw-nsec-rules]] § Rule 13). Never write a second copy of the value in another project.
 - **Platform credentials.** The account credentials are in `shared` (`shared/VERCEL_TOKEN`, `shared/VERCEL_TEAM_ID`, `shared/RAILWAY_TOKEN`). The Convex deploy keys are in the project (`<project>/CONVEX_DEPLOY_KEY_DEV`, `…_PREVIEW`, `…_PROD`). See [[dev-knw-nsec-cli]] § The platform credentials.
 
 ## Links and implicit refs
@@ -115,7 +115,7 @@ Each secret declares the environments that need a value.
 - **A value in an undeclared environment is not delivered.** A store file can hold such a value, for example a value that an earlier CLI wrote. `pull`, `export`, `plan`, and `push` do not use it, and they write one warning on stderr with the variable, the name, and the environments, never the value. `doctor` warns for it.
 - **Writes.** `secrets set`, `secrets edit`, and the page refuse a value in an undeclared environment (`ENV_NOT_DECLARED`). `secrets env <name> <envs>` changes the set; it refuses a set that leaves a value outside it (`ENV_HAS_VALUE`). `mv` keeps the declared set of the old name. When a write removes the last value of a name, its set goes too.
 - The store files and the groups do not change: `dev.enc.yaml` and `preview.enc.yaml` are in group `dev`, `prod.enc.yaml` in group `prod`, `deploy.enc.yaml` in group `deploy`.
-- The operator changes the sets ([[dev-knw-nsec-rules]] § Rule 13). `secrets env <name>` (with no set) only shows the set, the environments that have a value, and the missing values: names only, no key needed.
+- An agent can change a set when the task needs it ([[dev-knw-nsec-rules]] § Rule 13). `secrets env <name>` (with no set) only shows the set, the environments that have a value, and the missing values: names only, no key needed.
 
 ## Tags
 
@@ -127,11 +127,11 @@ A tag is a label for secrets and vault entries, for example `#convex` or `#conve
 - **Files.** The tags of the secrets and of the vault entries are in `metadata.toml` (`[tags]` and `[vault-tags]`). A tag can have a record in `tags.toml`: `description` (one line, at most 200 characters), `url` (an `https://` URL with no user name and no password), and `warn-days` (1 to 365). The secret scan of each store commit reads both files: no secret goes in a tag, a description, or a URL.
 - **Reads.** `secrets tag list` shows the tag tree with the counts, the windows, and the records. `--tag <tag>` on `secrets list`, `secrets expiry list`, `secrets vault list`, and `secrets log` selects the tag and its children. They read plaintext files only and need no key.
 - **The tags follow the writes.** `mv` and `vault mv` move the tags with the name. When a write removes the last value of a secret, its tags go too.
-- The operator changes the tags and the records ([[dev-knw-nsec-rules]] § Rule 13). When you select a tag for a report or a question, use an existing tag of `secrets tag list`.
+- An agent can change the tags and the records when the task needs it ([[dev-knw-nsec-rules]] § Rule 13). When you select a tag for a report or a question, use an existing tag of `secrets tag list`.
 
 ## A store of the previous version
 
-A store of the previous version has lowercase path names (for example `clerk/secret-key`), and it can have a plaintext file with the records of its groups by provider. A store of the previous version has no `store.toml` (the store format 1). The v2 CLI refuses its reads and its writes (`STORE_FORMAT`), and only `doctor`, `whoami`, `store list`, `store sync`, `store clone`, `store remove`, and `store migrate` still run on it. A store of the previous version needs the migration: the guide is [[dev-knw-nsec-migrate_v2]]. The migration is an operator write ([[dev-knw-nsec-rules]] § Rule 13).
+A store of the previous version has lowercase path names (for example `clerk/secret-key`), and it can have a plaintext file with the records of its groups by provider. A store of the previous version has no `store.toml` (the store format 1). The v2 CLI refuses its reads and its writes (`STORE_FORMAT`), and only `doctor`, `whoami`, `store list`, `store sync`, `store clone`, `store remove`, and `store migrate` still run on it. A store of the previous version needs the migration: the guide is [[dev-knw-nsec-migrate_v2]]. An agent can run the migration: the backup first, and a message to the operator before the apply ([[dev-knw-nsec-rules]] § Rule 13).
 
 ## Expiry dates
 
@@ -139,9 +139,9 @@ A secret can have one expiry date in each environment: the first day on which it
 
 - **The state** on a day: `expired` from the date on; `due` when the date is inside the warning window; else `ok`. The window is the `warn-days` of the entry. Else, for each tag of the secret, the `warn-days` of the nearest tag record that has one (the record of the tag, else of its parent, and so on up); with two or more tags, the largest of these windows. Else 14 days. The day is the local date of this machine.
 - **Warnings, never errors.** The date is the estimate of a person. `pull` (also `pull --check`) and `export` write one stderr line for each mapped secret of the environment that is `due` or `expired`. For `preview`, the date of the preview value. `doctor` shows each one as a `warn` line. `secrets store sync` lists the `due` and `expired` secrets of the store.
-- **The other writes keep the dates right.** `unset`, `edit`, and the page remove the date of a removed name. `mv` moves the dates with the name. A new value does not change the date: the operator sets the date of the new key (`secrets set <name> --env <env> --expires <date>`, or `secrets expiry set`).
+- **The other writes keep the dates right.** `unset`, `edit`, and the page remove the date of a removed name. `mv` moves the dates with the name. A new value does not change the date: set the date of the new key (`secrets set <name> --env <env> --expires <date>`, or `secrets expiry set`).
 - **The same value, the same date.** A write of a date (`expiry set`, `expiry clear`, `set --expires`) also changes the date of each other place with the same plaintext inside the recipient group of the value (`dev` with `preview`, `prod` alone, `deploy` alone). `--all-groups` compares each group that the machine opens, and `--only` changes the one value. The compare reads values on the machine of the operator and writes names only.
-- The operator sets and clears the dates. You report a warning ([[dev-knw-nsec-rules]] § Rule 13).
+- An agent can set and clear a date when the task needs it, and reports each warning. Do not change a date only to stop a warning ([[dev-knw-nsec-rules]] § Rule 13).
 
 ## The change log and moved refs
 
@@ -156,8 +156,8 @@ Each store write adds its changes to `changes.jsonl` in the same commit: `add`, 
 | State (`secrets refs`) | Meaning |
 |---|---|
 | `ok` | A store file holds the name. |
-| moved | The log moved the name: `moved to secret://<new name> on <date> by <recipient id>`. The CLI never uses the value of the new name. The project file must change first (`secrets refs fix`, with the approval of the operator). |
-| removed | The log removed the name: `removed on <date> by <recipient id>`. The operator decides what the entry gets. |
+| moved | The log moved the name: `moved to secret://<new name> on <date> by <recipient id>`. The CLI never uses the value of the new name. The project file must change first (`secrets refs fix`, after `secrets refs fix --dry-run`). |
+| removed | The log removed the name: `removed on <date> by <recipient id>`. The operator decides what the entry gets, unless the task says it. |
 | not in the store | No store file holds the name, and the log has no line for it: a missing value. |
 
 - The error of a missing value (`pull`, `export`) and the `doctor` line add the hint. An `optional` entry with a moved or removed name gives the same hint as a warning.
@@ -166,13 +166,13 @@ Each store write adds its changes to `changes.jsonl` in the same commit: `add`, 
 
 ## The vault
 
-The vault keeps free text that is not an environment variable: passwords, logins, recovery codes, and private keys. Agents never read or write a vault text ([[dev-knw-nsec-rules]] § Rule 14).
+The vault keeps free text that is not an environment variable: passwords, logins, recovery codes, and private keys. An agent can run each vault command, and a vault text never reaches its context: only with masking ([[dev-knw-nsec-rules]] § Rule 14).
 
 - **Not part of the environments.** No `secrets.toml` maps a vault entry. `pull`, `export`, `plan`, and `push` never read the vault, and `edit`, `mv`, `unset`, and `secrets tag` never change it. `secrets vault tag add|rm` changes the tags of an entry (in `metadata.toml`), never a vault file.
 - **Files.** One entry is one file at `vault/<group>/<name>.enc.yaml`, with one key, `text`. The entry name is a lowercase path (`[a-z0-9][a-z0-9_-]*` for each segment): vault entries are outside the store projects. It is plaintext (the path of the file), and it is in one group only. The text is always encrypted, for exactly the recipients of the group in `recipients.toml`. No other file can be under `vault/`.
 - **Groups.** `dev` or `prod` (the default is `prod`). The machines of that group open the entry. `deploy` is not a vault group: CI machines do not read the vault.
 - **The text.** Free UTF-8 text, not empty, at most 64 KiB, with no NUL character. It comes back byte for byte.
-- **Writes.** The operator writes the vault: `vault edit`, `vault set`, `vault mv`, `vault rm`, or the Vault view of `secrets ui`. Each write is one store commit through the write path of the CLI. A machine changes only the entries of its own groups. When another machine changed the same entry, the write stops with a conflict (exit 3).
+- **Writes.** The writes of the vault are `vault edit`, `vault set` (an agent: from a pipe), `vault mv`, `vault rm` (a reason in the task), and the Vault view of `secrets ui` (the operator only). Each write is one store commit through the write path of the CLI. A machine changes only the entries of its own groups. When another machine changed the same entry, the write stops with a conflict (exit 3).
 - **Recipients.** `recipient add` and `recipient rm` encrypt the vault entries of the changed groups again. `recipient rm --rotate` lists the vault entries that the removed key could open: the operator changes each password or key at its service, then saves the new text.
 - **The checks.** Each store write checks the vault paths and the policy of each vault file first, with no decrypt. A broken vault file stops each write of its store, also `secrets set` (`UNSAFE_VAULT` or `UNSAFE_STORE`). `doctor` shows each problem in lines that start with `vault:`.
 
@@ -187,7 +187,7 @@ The vault keeps free text that is not an environment variable: passwords, logins
 | `prod` | `prod.enc.yaml` only | `prod` |
 | `deploy` | `deploy.enc.yaml` only | `deploy` |
 
-- `preview` does not read `dev`. A secret that declares `preview` needs its own value in `preview.enc.yaml`. A required entry with no preview value is an error in `pull --env preview`, `export --env preview`, `plan`, and `push`, also when dev has a value. The operator writes the value (`secrets set <name> --env preview`).
+- `preview` does not read `dev`. A secret that declares `preview` needs its own value in `preview.enc.yaml`. A required entry with no preview value is an error in `pull --env preview`, `export --env preview`, `plan`, and `push`, also when dev has a value. The value comes from a pipe, or from the operator (`secrets set <name> --env preview`, [[dev-knw-nsec-rules]] § Rule 7).
 - `prod` does not read `dev`. A name that is only in `dev.enc.yaml` has no value in `prod`.
 - `deploy` holds platform credentials.
 - An environment that the secret does not declare gives no value (§ Declared environments).
@@ -249,7 +249,7 @@ environments = { prod = "production" }   # store environment → Railway environ
 - `[targets.railway]` has `project`, `service`, and `environments` (at least one entry; the keys are `dev`, `preview`, and `prod`). An environment with no entry cannot go to Railway.
 - A missing field, an unknown field, or a bad name is an error of the mapping. A table that is not valid stops **every** command of that project, also `pull` and `export`. Run `secrets doctor`: it names each problem and never shows a value.
 - The Convex tool owns some names, and the CLI never writes them to a Convex deployment: `CONVEX_DEPLOYMENT`, `CONVEX_DEPLOY_KEY`, `CONVEX_DEPLOYMENT_TOKEN`, `CONVEX_SELF_HOSTED_URL`, `CONVEX_SELF_HOSTED_ADMIN_KEY`, `CONVEX_CLOUD_URL`, `CONVEX_URL`, `CONVEX_SITE_URL`, and the client URL names (`NEXT_PUBLIC_CONVEX_URL`, `VITE_CONVEX_URL`, `PUBLIC_CONVEX_URL`, `REACT_APP_CONVEX_URL`, `EXPO_PUBLIC_CONVEX_URL`, and the same `…_CONVEX_SITE_URL` names). An entry with one of these names cannot have the target `convex`. The CLI accepts another target (for example `NEXT_PUBLIC_CONVEX_URL` to `vercel`), but that is a decision of the operator: for local development, `npx convex dev` writes `CONVEX_DEPLOYMENT` and `NEXT_PUBLIC_CONVEX_URL` to `.env.local` itself, outside the block. A name with the target `local` that the Convex tool also writes stops each pull (a managed name outside the block): the usual decision of the operator is to remove `local` from that entry.
-- A platform target and its table are operator decisions ([[dev-knw-nsec-rules]] § Rule 8). The delivery is in [[dev-sk-nsec-plan_push]].
+- A platform target and its table come from the operator or the task ([[dev-knw-nsec-rules]] § Rule 8). The delivery is in [[dev-sk-nsec-plan_push]].
 
 ## The local mapping: `secrets.local.toml`
 
@@ -283,7 +283,7 @@ A literal of `secrets.toml` is public. `secrets push` does not check literals ag
 | A value that is not secret, but is different in each environment | The store, as above. |
 | A value that is not secret and is the same in all environments | A literal in `secrets.toml`. |
 | A different entry for this machine only | An entry in `secrets.local.toml`: an implicit ref, a link to `shared`, or a literal that is not secret. Never a value. |
-| A password, a login, recovery codes, or a private key that no program reads from its environment | The vault. The operator writes it. Never a `secrets.toml` entry, also not a literal. |
+| A password, a login, recovery codes, or a private key that no program reads from its environment | The vault: `vault set` from a pipe, or the operator. Never a `secrets.toml` entry, also not a literal. |
 | A variable that another tool writes and manages, for example `CONVEX_DEPLOYMENT` and `NEXT_PUBLIC_CONVEX_URL` (written by `npx convex dev` into `.env.local`) | Not in the store and not in the target `local` of the mapping. The tool owns its line, outside the block. A push never sends it to Convex. Do not open or change `.env.local`. |
 
 - A `NEXT_PUBLIC_*` variable is for the browser build: it is public in the bundle. `secrets doctor` warns when a `NEXT_PUBLIC_*` entry targets `convex`.
@@ -293,8 +293,8 @@ A literal of `secrets.toml` is public. `secrets push` does not check literals ag
 
 - `secrets pull` resolves the variables of the target `local` (with `secrets.local.toml`) for `dev` or `preview`, and writes them into one block of the `.env.local` in the folder of the `secrets.toml`. `prod` and `deploy` never go to the disk.
 - The block is the lines between the start marker `# >>> nuu-secrets · store <revision> (<date>) · env <env> · sha256 <hash of the lines> · do not edit: change the store, then run `secrets pull` >>>` and the end marker `# <<< nuu-secrets <<<`. The CLI owns these lines. Each line outside the block belongs to the person or to another tool, and stays byte for byte.
-- The direction is one way: store → `.env.local`. A hand change of the block makes the hash wrong, and the next pull stops (`PULL_CHANGED_BLOCK`; `--force` replaces the block). To change a value, the operator changes the store, then a pull writes the new block.
-- A managed name (a variable that the mapping gives to `local`) belongs only in the block. A line outside the block that sets a managed name stops each pull (`PULL_MANAGED_OUTSIDE`). The pull never removes the line. The operator decides: remove the line, or remove the target `local` of the name.
+- The direction is one way: store → `.env.local`. A hand change of the block makes the hash wrong, and the next pull stops (`PULL_CHANGED_BLOCK`; `--force` replaces the block). To change a value, change the store (`secrets set` from a pipe, or the operator), then a pull writes the new block.
+- A managed name (a variable that the mapping gives to `local`) belongs only in the block. A line outside the block that sets a managed name stops each pull (`PULL_MANAGED_OUTSIDE`). The pull never removes the line. An agent never changes the line. When the task makes the choice clear, an agent removes the target `local` of the name (`secrets unbind` or `secrets bind`); else the operator decides: remove the line, or remove the target `local` of the name ([[dev-knw-nsec-rules]] § Rule 15).
 - `.env.local` is the one file with plaintext values that the CLI writes. It has mode 600, and Git must ignore it and must not track it: else the pull stops. The CLI never writes through a symbolic link.
 - The program then reads `.env.local` with its own loader (Next.js, Vite, the Convex CLI, `node --env-file=.env.local`). A reader that expands `$` (dotenv-expand, for example in Next.js and Vite) can change a value with `$`.
 - Other processes of the same user, a backup, and a sync tool can read `.env.local`. On macOS, a project folder in iCloud Drive gives a warning: iCloud keeps a copy.

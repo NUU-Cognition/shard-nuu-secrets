@@ -1,10 +1,16 @@
 ---
-description: "The migration guide for a store of the previous version (store format 1, CLI 0.3.0-beta.0 or earlier) to NUU Secrets v2 (store format 2, CLI 0.4.0-beta.0): who must migrate, what changes, the backup, the CLI update on each machine, secrets store migrate --plan and --apply, the preview values, secrets refs fix --all, the project index, the old scripts and .env lines, secrets pull --all, doctor with 0 fail, the other machines, CI, and the rollback. Each step is an operator step"
+description: "The migration guide for a store of the previous version (store format 1, CLI 0.3.0-beta.0 or earlier) to NUU Secrets v2 (store format 2, CLI 0.4.0-beta.0): who must migrate, what changes, the backup, the CLI update on each machine, secrets store migrate --plan and --apply, the preview values, secrets refs fix --all, the project index, the old scripts and .env lines, secrets pull --all, doctor with 0 fail, the other machines, CI, and the rollback. An agent can run each step of the migration (also store migrate --apply and refs fix --all): the backup first, and a message to the operator before the apply (the other machines need the v2 CLI, and the old scripts stop). The operator installs the CLI on each machine and does the rollback"
 ---
 
 # Knowledge: Migrate a Store of the Previous Version (v2)
 
-This guide is for the operator. It changes a store of the previous version (store format 1) and its project files to NUU Secrets v2 (store format 2). Each write in this guide is an operator write. An agent never runs a write of this guide: it runs only the read-only steps of [[dev-sk-nsec-migrate_v2]] and gives the operator the commands ([[dev-knw-nsec-rules]] § Rule 5 and § Rule 13).
+This guide is for the operator and for an agent. It changes a store of the previous version (store format 1) and its project files to NUU Secrets v2 (store format 2). An agent can run each step of the migration, also `secrets store migrate --apply` and `secrets refs fix --all` ([[dev-knw-nsec-rules]] § Rule 5 and § Rule 13). The steps for an agent are in [[dev-sk-nsec-migrate_v2]]. These rules stay:
+
+- **The backup first.** Do step 1 before each other step, and before each command of the v2 CLI.
+- **Tell the operator before the apply** (step 6). After the apply, each other machine needs the v2 CLI, and the old scripts stop (`Unknown command: run`).
+- **The operator installs the CLI** on each machine (step 2). An agent does not install the CLI ([[dev-knw-nsec-cli]] § Install).
+- **Each store write** follows [[dev-knw-nsec-rules]] § Rule 10: check for an inherited `SECRETS_GITLEAKS=0` first. Report each write: the names, the environments, and the commit, never a value.
+- **The rollback is for the operator** ([Rollback](#rollback)).
 
 > [!warning] Operator hold
 > On 2026-11-23 the operator said: do not migrate the secrets of the local repositories yet. The guide and the skill are for later. Start the migration only when the operator says so.
@@ -81,7 +87,7 @@ In the commands below, `<store>` is the store name of `secrets store list`, `<ur
    secrets --version
    ```
 
-   Give the exact version: an npm tag can give an older version. Do not use a build without the commit `6ee9194` (see the start of this guide). Run `secrets --version` outside each project folder. After this step, no machine may write the store with the old CLI.
+   Give the exact version: an npm tag can give an older version. Do not use a build without the commit `6ee9194` (see the start of this guide). Run `secrets --version` outside each project folder. After this step, no machine may write the store with the old CLI. The operator does the install. An agent checks the version with `secrets --version`, and asks the operator about the other machines.
 
 3. **Check the store.** Run `secrets store list` (the store is in the list), then `secrets doctor --online` in each project folder. Until step 8, the v2 CLI gives these `fail` lines for a valid project of the previous version. They are expected:
 
@@ -114,14 +120,14 @@ In the commands below, `<store>` is the store name of `secrets store list`, `<ur
    | Refs to a name with no value in the store | The apply moves nothing in the store for it. Step 8 changes its refs (with `--plan`). |
    | Names of the store with no ref in a project | Check the new name. A name with no ref goes to `<p>/<REST>` for `apps/<p>/<rest>`, else to `shared/<PATH>`. |
 
-   Each line of `[moves]` in the plan file is `"<old name>" = { to = "<new name>", envs = [...], tags = [...] }`, with a comment line of facts above it (the projects, the variables, the environments with a value, and `no preview value`). Change only `to`, `envs`, and `tags`:
+   Each line of `[moves]` in the plan file is `"<old name>" = { to = "<new name>", envs = [...], tags = [...] }`, with a comment line of facts above it (the projects, the variables, the environments with a value, and `no preview value`). An agent reports each conflict to the operator, and changes a line only for a decision that the task or the operator gives: a new name changes the refs of the projects. Change only `to`, `envs`, and `tags`:
 
    - `envs`: keep each environment that has a value now. Remove `preview` from a secret that has no preview, and keep the other environments of the line (`["dev", "preview"]` → `["dev"]`; `["dev", "preview", "prod"]` → `["dev", "prod"]`). Then step 7 has no line for it.
    - A line whose `to` is its own name needs no rename. The apply writes only its `envs` and its `tags`. You can give it a new name.
    - `tags`: the tags with no `#`, for example `["clerk"]` or `["convex/deploy-keys"]`.
    - When the store changed after the plan, make the plan again (step 4 with `--force`), and check it again.
 
-6. **Apply the plan.** One commit (`store migrate: the store format 2`) and one push:
+6. **Apply the plan.** One commit (`store migrate: the store format 2`) and one push. Before the apply, tell the operator: after it, each other machine needs the v2 CLI, and the old scripts stop. Check for an inherited `SECRETS_GITLEAKS=0` ([[dev-knw-nsec-rules]] § Rule 10).
 
    ```sh
    secrets store migrate --apply <plan>
@@ -133,7 +139,7 @@ In the commands below, `<store>` is the store name of `secrets store list`, `<ur
 
 7. **Give each preview secret its own value.** The apply lists each secret that declares `preview` and has no preview value: `<n> secret(s) declare preview and have no preview value (before v2, preview read the dev value):`. For each name of the list, do one of these:
 
-   - Give it its own preview value: `secrets set <name> --env preview`. Type the value at the hidden prompt, or give it on stdin. Never give a value as an argument.
+   - Give it its own preview value: `secrets set <name> --env preview`. An agent gives the value on stdin from a pipe ([[dev-knw-nsec-rules]] § Rule 1). The operator types a value that only the operator has at the hidden prompt. Never give a value as an argument. Do not copy the dev value unless the task says that the two values are the same ([[dev-knw-nsec-rules]] § Rule 13).
    - Or remove `preview` from its set, and keep each other environment of the set. Read the set first:
 
      ```sh
@@ -209,7 +215,7 @@ In the commands below, `<store>` is the store name of `secrets store list`, `<ur
 
 After step 14 of the migration machine:
 
-1. Back up the local files of this machine (step 1: `projects.toml` and each `secrets.local.toml`) before the first command of the v2 CLI. Then install the CLI `0.4.0-beta.0` (step 2), if it is not installed yet.
+1. Back up the local files of this machine (step 1: `projects.toml` and each `secrets.local.toml`) before the first command of the v2 CLI. Then the operator installs the CLI `0.4.0-beta.0` (step 2), if it is not installed yet.
 2. `secrets store sync` (it shows the change-log lines of the migration).
 3. `git pull` in each repository.
 4. `secrets project add <repo>`.
@@ -229,6 +235,8 @@ A machine that still has the old CLI must not write the store.
 ## Rollback
 
 Use the rollback when the migration has a problem and the team must go back to the previous version. The rollback is simple only before the first store write after the migration.
+
+The rollback is for the operator. It makes Git commits in the store outside the CLI (no secret scan of the CLI), it installs the old CLI, and it restores `projects.toml` by hand ([[dev-knw-nsec-rules]] § Rules 4 and 10). An agent stops its writes, reports the problem to the operator, and gives the operator these steps.
 
 1. **Stop the writes** of each machine.
 2. **Revert the migration commit** in the backup clone of step 1 (the operator):

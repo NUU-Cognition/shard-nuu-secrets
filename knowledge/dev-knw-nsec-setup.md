@@ -1,36 +1,36 @@
 ---
-description: "The setup of NUU Secrets for an operator: the install, Git access, the guided setup secrets setup and setup --print, a new store for a new team, a new machine for a store, a project, identities (the least access as the default), the project index, moves to shared, tags, environment sets, expiry dates, the change log and the ref fix, the vault (operator only), the local web page secrets ui (operator only), the accepted store URL forms, and which steps an agent can do"
+description: "The setup of NUU Secrets (the policy of 0.10.0): who does each step (an agent runs each step with the commands of the CLI and masking; the operator installs the CLI, gives the values that only the operator has, compares a key fingerprint through a second channel, keeps the paper recovery key, and uses secrets ui), the install, Git access, secrets setup --print and the guided setup secrets setup, a new store for a new team, a new machine for a store, a project, identities (the least access as the default), the project index, moves to shared, tags, environment sets, expiry dates, the change log and the ref fix, the vault (with masking: vault set from a pipe, vault show through a mask filter), the local web page secrets ui (operator only, never an agent), and the accepted store URL forms"
 ---
 
 # Knowledge: The Setup for an Operator
 
-Use this file when an operator sets up NUU Secrets: a new team (a new store), a new machine for a store of the team, or a new project. You guide the operator. You give the commands. The operator runs the operator commands ([[dev-knw-nsec-rules]] § Rule 5). Each step of the setup is a command of the CLI. No step needs a hand edit of a file.
+Use this file when an operator sets up NUU Secrets: a new team (a new store), a new machine for a store of the team, or a new project. Each step of the setup is a command of the CLI. No step needs a hand edit of a file. You can run each step with the commands of the CLI and masking ([[dev-knw-nsec-rules]] § Rule 5). These parts stay with the operator: the install of the CLI and the tools, a value that only the operator has, the check of a key fingerprint through a second channel, the paper copy of the recovery key, and `secrets ui`. Report each write, key change, and identity change to the operator.
 
 ## Who does what
 
 | Step | Who | Commands |
 |---|---|---|
 | Install the CLI and the tools | Operator | `npm install -g @nuucognition/secrets-cli@0.4.0-beta.0`; SOPS, age, Git, gitleaks |
-| The guided setup | Operator | `secrets setup` (on a terminal) |
+| The guided setup | Operator (an agent runs `secrets setup --print` and the command of each step) | `secrets setup` (on a terminal; it asks for values at hidden prompts) |
 | Show the state of the setup | Agent or operator | `secrets setup --print` (changes nothing) |
-| The key of this machine | Operator | `secrets keygen` |
-| The recovery key and a new store | Operator | `secrets keygen --out <file>`, `secrets store init <url> --recovery <age-public-key>` |
-| Add a machine to a store | Operator (a store admin) | `secrets recipient add "<id>" <age-public-key> --groups <groups>` |
+| The key of this machine | Agent or operator | `secrets keygen` (it prints the public key only) |
+| The recovery key and a new store | Agent or operator, when the task asks for a new store. The operator keeps the paper copy of the recovery key. | `secrets keygen --out <file>`, `secrets store init <url> --recovery <age-public-key>` |
+| Add a machine to a store | Agent or operator on a machine that is a recipient (a store admin), after a person compared the fingerprint through a second channel | `secrets recipient add "<id>" <age-public-key> --groups <groups>` |
 | Clone a store | Agent or operator | `secrets store clone <url>` |
 | The mapping of a project | Agent or operator | `secrets init-project`, `secrets vars`, `secrets bind`, `secrets unbind`, `secrets project gitignore` |
-| The platform targets | Agent with the ids from the operator | `secrets target set`, `secrets target rm` |
-| The store URL of a project | Agent with the URL from the operator | `secrets project set --store <url>` |
-| The values | Operator | `secrets set <name> --env <env>`, or the page of `secrets ui` |
-| The identities of this machine | Operator | `secrets identity add\|use\|rm`, `secrets project identity <name>` (or `--clear`) |
+| The platform targets | Agent with the ids from the operator or the task | `secrets target set`, `secrets target rm` |
+| The store URL of a project | Agent with the URL from the operator or the task | `secrets project set --store <url>` |
+| The values | Agent with masking (a pipe from a generator or from another program); the operator for a value that only the operator has | `<program> \| secrets set <name> --env <env>`; the operator: `secrets set <name> --env <env>` on a terminal, or the page of `secrets ui` |
+| The identities of this machine | Agent or operator (report each change; `identity rm` needs a reason in the task) | `secrets identity add\|use\|rm`, `secrets project identity <name>` (or `--clear`) |
 | Show the identities and the project index | Agent or operator | `secrets identity list`, `secrets project list`, `secrets project identity` |
 | Add the projects of a folder to the project index | Agent or operator | `secrets project add <folder>` (first with `--dry-run`), or "Add projects from a folder" in the page of `secrets ui` (operator) |
-| Remove a project from the project index | Operator | `secrets project forget <name\|path>` |
+| Remove a project from the project index | Agent or operator (a reason in the task) | `secrets project forget <name\|path>` |
 | Show the names by project, the environment sets, the tags, the change log, the refs, the expiry dates, and the vault entry names | Agent or operator | `secrets list`, `secrets env <name>`, `secrets tag list`, `secrets log`, `secrets refs`, `secrets refs fix --dry-run`, `secrets expiry list`, `secrets vault list` |
-| Rename a secret, move a value to `shared`, change the tags or the environment sets, set the expiry dates | Operator (an agent only with the approval of the operator) | `secrets mv`, `secrets tag add\|rm\|edit\|rename`, `secrets vault tag add\|rm`, `secrets env <name> <envs>`, `secrets expiry set\|clear`, `secrets set … --expires <date>` |
-| Migrate a store of the previous version | Operator only (never an agent) | The guide: [[dev-knw-nsec-migrate_v2]]. Update the CLI on each machine first. |
-| Fix the moved refs of the projects | Operator (an agent only with the approval of the operator) | `secrets refs fix` |
-| Read and write the vault | Operator only (never an agent) | `secrets vault show\|edit\|set`, or the Vault view of `secrets ui` |
-| Rename, move, or remove a vault entry | Operator (an agent only with the approval of the operator) | `secrets vault mv\|rm` |
+| Rename a secret, move a value to `shared`, change the tags or the environment sets, set the expiry dates | Agent or operator (report each write; ask the operator first when a move changes projects outside the task) | `secrets mv`, `secrets tag add\|rm\|edit\|rename`, `secrets vault tag add\|rm`, `secrets env <name> <envs>`, `secrets expiry set\|clear`, `secrets set … --expires <date>` |
+| Migrate a store of the previous version | Agent or operator: the backup first, and a message to the operator before the apply. The operator installs the CLI on each machine. | The guide: [[dev-knw-nsec-migrate_v2]]. Update the CLI on each machine first. |
+| Fix the moved refs of the projects | Agent or operator (`--dry-run` first) | `secrets refs fix` |
+| Read and write the vault | Agent with masking; the operator | `secrets vault set` from a pipe, `secrets vault show` through a pseudo-terminal and a mask filter (counts only), `secrets vault edit`; the operator also has the Vault view of `secrets ui` |
+| Rename, move, or remove a vault entry | Agent or operator (`vault rm` needs a reason in the task) | `secrets vault mv\|rm` |
 | The local web page | Operator only (never an agent) | `secrets ui` |
 | Check | Agent or operator | `secrets doctor` |
 
@@ -43,7 +43,7 @@ Use this file when an operator sets up NUU Secrets: a new team (a new store), a 
 
 ## The guided setup: `secrets setup`
 
-`secrets setup` is an operator command. It makes keys, makes stores, and writes values. It needs a terminal on stdin and stdout. Without one, it stops with `✘ secrets setup needs a terminal on stdin and stdout. Nothing was changed.` and `Next: secrets setup --print`. Never run `secrets setup` without `--print`. Tell the operator to run it in their own terminal.
+`secrets setup` makes keys, makes stores, and writes values. It needs a terminal on stdin and stdout, and it asks for values at hidden prompts. Without a terminal, it stops with `✘ secrets setup needs a terminal on stdin and stdout. Nothing was changed.` and `Next: secrets setup --print`. An agent runs `secrets setup --print`, then the command of each step: a value goes to `secrets set` from a pipe, never through a prompt that the agent types ([[dev-knw-nsec-rules]] § Rules 1 and 5). The operator can run `secrets setup` in their own terminal.
 
 It has 8 steps. Each step checks the state first and skips a step that is done. A second run continues where the first run stopped.
 
@@ -82,11 +82,11 @@ setup: 3 done, 4 todo. Run `secrets setup` on a terminal for the guided setup.
 
 - Each step line is `<n>. <title>  <state>  <text>`. The titles are `tools`, `key`, `store`, `project`, `targets`, `variables`, `values`, `check`. The states are `done`, `todo`, `skip`, `wait`.
 - A line `     $ <command>` is a command for that step. A line with more indent and no `$` is a note.
-- Read the commands of each `todo` step. Run the commands that this shard lets you run (Rule 6). Give the operator the operator commands (Rule 5).
+- Read the commands of each `todo` step, and run them in order with the rules of [[dev-knw-nsec-rules]]: the gates of Rule 5, and a value only from a pipe (Rule 1). Give the operator each part that stays with the operator: a value that only the operator has, the check of a fingerprint through a second channel, and the install of a tool.
 
 ## A new store (a new team)
 
-Do this one time for each team. The operator runs each command. With `secrets setup`, step 3 "a new store" does the same steps.
+Do this one time for each team, when the task asks for a new store. An agent or the operator runs the commands. With `secrets setup`, step 3 "a new store" does the same steps.
 
 1. The key of this machine: `secrets keygen`. It prints the id, the public key, and the fingerprint.
 2. The paper recovery key:
@@ -94,7 +94,7 @@ Do this one time for each team. The operator runs each command. With `secrets se
    secrets keygen --out ~/team-secrets-recovery-key.txt
    ```
    - The file is a private key. Put it in a folder that is not in a Git work tree. `secrets setup` refuses a path below a `.git` entry.
-   - Print the file. Keep the paper in a safe place. Then delete the file. A deleted file can stay on an SSD or on a copy-on-write file system: the paper is the recovery key.
+   - The operator prints the file, keeps the paper in a safe place, and then deletes the file. A deleted file can stay on an SSD or on a copy-on-write file system: the paper is the recovery key. An agent never opens, prints, copies, or deletes the file ([[dev-knw-nsec-rules]] § Rule 4).
    - `secrets setup` writes the file with mode 600, waits until the operator types `yes` (the paper copy exists), and then deletes the file. On `stop`, the file stays, and a second run uses the public key of the same file. It refuses an existing file with a mode other than 600 (`chmod 600 <path>`).
 3. An empty private repository on the Git host, for example `git@github.com:my-team/team-secrets.git`.
 4. The store:
@@ -102,19 +102,19 @@ Do this one time for each team. The operator runs each command. With `secrets se
    secrets store init git@github.com:my-team/team-secrets.git --recovery age1…
    ```
    This machine and the recovery key become recipients of all groups (`dev`, `prod`, `deploy`).
-5. The first values: `secrets set <name> --env <env>` (a hidden prompt). See [[dev-sk-nsec-request_value]].
+5. The first values: `secrets set <name> --env <env>`. An agent gives the value from a pipe. The operator types a value that only the operator has at the hidden prompt. See [[dev-sk-nsec-request_value]].
 
 ## A new machine for a store
 
 The new machine needs its own key. A key never moves between machines.
 
-1. On the new machine (operator): `secrets keygen`. Or run `secrets setup` and pick "join a store of your team": it shows the id, the public key, the fingerprint, and the exact admin command.
+1. On the new machine (an agent or the operator): `secrets keygen`. Or the operator runs `secrets setup` and picks "join a store of your team": it shows the id, the public key, the fingerprint, and the exact admin command.
 2. The operator sends the id and the public key to a store admin. The admin compares the fingerprint (the last 8 characters of the public key) through a second channel, for example a call.
-3. The admin, on a machine that is a recipient:
+3. After that check, on a machine that is a recipient (the admin, or an agent on that machine):
    ```sh
    secrets recipient add "<id>" <age-public-key> --groups dev
    ```
-   Add `prod` or `deploy` only when the operator decides.
+   Add `prod` or `deploy` only when the task or the operator names the group. Ask the operator before you add a recipient to group `deploy` ([[dev-knw-nsec-rules]] § Rule 9).
 4. On the new machine: `secrets store clone <url>`, or let `secrets pull` clone it from `secrets.toml`. `secrets setup` checks again until the admin has added the machine, or stops with `NOT_RECIPIENT` and the hint to run `secrets setup` again later.
 5. Check: `secrets whoami` (the groups) and `secrets doctor`.
 
@@ -122,24 +122,24 @@ When you help on the new machine, use the key request of [[dev-sk-nsec-request_v
 
 ## A project
 
-You can do these steps (Rule 6). Use [[dev-sk-nsec-setup_project]]. In short:
+You can do these steps ([[dev-knw-nsec-rules]] § Rules 5 and 6). Use [[dev-sk-nsec-setup_project]]. In short:
 
 ```sh
 secrets init-project --name <project> --store <url>   # also adds .env* and secrets.local.toml to .gitignore
 secrets vars --unmapped                               # the names that the code reads and no mapping has
 secrets bind <VAR> --to local                         # one for each variable: the implicit ref <project>/<VAR>
 secrets bind <VAR> shared/<NAME> --to local           # a link to a value in shared
-secrets target set vercel --project <name-or-id>      # only with the ids from the operator
+secrets target set vercel --project <name-or-id>      # only with the ids from the operator or the task
 secrets doctor --env dev
 ```
 
-The operator then writes the missing values with `secrets set`, or in the page of `secrets ui`. Then each person runs `secrets pull` before the dev command (`pnpm dev`): it writes the values into the block of `.env.local` ([[dev-sk-nsec-run_app]]). `secrets setup` and `secrets setup --print` end with `secrets pull` for a project. Do not add `secrets pull` to the scripts of `package.json`: CI has no key.
+Then write the missing values: a value that you can make goes from a pipe into `secrets set`. The operator writes a value that only the operator has, with `secrets set` on their own terminal or in the page of `secrets ui` ([[dev-sk-nsec-request_value]]). Then each person runs `secrets pull` before the dev command (`pnpm dev`): it writes the values into the block of `.env.local` ([[dev-sk-nsec-run_app]]). `secrets setup` and `secrets setup --print` end with `secrets pull` for a project. Do not add `secrets pull` to the scripts of `package.json`: CI has no key.
 
-A project that used the `run` command of an older CLI (in a script, a `Makefile`, a README, or `passThroughEnv` of `turbo.json` for the values) needs these changes after the update to `0.4.0-beta.0`: remove the old prefix from the commands, and use `secrets pull` before the dev command. A dev server reads `.env.local` from the disk, so `passThroughEnv` is not necessary for the values. A name that the mapping gives to `local` and that another tool writes into `.env.local` (for example `NEXT_PUBLIC_CONVEX_URL` from `npx convex dev`) stops each pull: the operator removes `local` from that entry, or removes the line. The changes of project files are a task of the project; the agent proposes them, and the operator approves a change of the mapping.
+A project that used the `run` command of an older CLI (in a script, a `Makefile`, a README, or `passThroughEnv` of `turbo.json` for the values) needs these changes after the update to `0.4.0-beta.0`: remove the old prefix from the commands, and use `secrets pull` before the dev command. A dev server reads `.env.local` from the disk, so `passThroughEnv` is not necessary for the values. A name that the mapping gives to `local` and that another tool writes into `.env.local` (for example `NEXT_PUBLIC_CONVEX_URL` from `npx convex dev`) stops each pull: remove `local` from that entry (`secrets bind` or `secrets unbind`) when the task makes that choice clear, else the operator decides. Never change the line: the operator decides about it ([[dev-knw-nsec-rules]] § Rule 15). The changes of project files are a task of the project: make them when the task covers them, else propose them to the operator.
 
 ## Identities
 
-An identity is a name for one age key file of this machine ([[dev-knw-nsec-model]] § Identities and the key selection). Use identities when one machine needs more than one key: for example `work` for the store of the team and `client` for the store of a client. With no `identities.toml`, the CLI works as before: `SOPS_AGE_KEY_FILE`, else the default key file. Each command of this section is an operator command, except `identity list` and `project identity` with no name and no `--clear` ([[dev-knw-nsec-rules]] § Rule 12).
+An identity is a name for one age key file of this machine ([[dev-knw-nsec-model]] § Identities and the key selection). Use identities when one machine needs more than one key: for example `work` for the store of the team and `client` for the store of a client. With no `identities.toml`, the CLI works as before: `SOPS_AGE_KEY_FILE`, else the default key file. An agent can run each command of this section when the task needs it, and reports each change: an identity change changes the key of the later commands. `identity rm` needs a reason in the task. Use only an identity name that the task or the operator gives ([[dev-knw-nsec-rules]] § Rules 5 and 12).
 
 ```sh
 secrets identity add work --key ~/.config/sops/age/keys.txt   # an existing key file
@@ -161,7 +161,7 @@ secrets pull --identity work             # the identity for one command
 - **The checks.** `secrets doctor` shows `key selection: …` (the step that selected the key). `secrets whoami` shows the identity.
 - **Limits.** An identity is not a boundary between people: each program of one operating-system user can read each key file of that user. For a boundary, use another operating-system user or another machine. A key file with a passphrase (`age -p`) is not supported: `identity add --key` refuses it. Run `secrets pull` from the real folder of the project, not through a folder link of a cloned repository: the pull does not write through a link.
 
-When a command stops on an identity problem (`LINKED_MAPPING`, `MAPPING_CHANGED`, `OUTSIDE_PROJECT`, `DUPLICATE_PROJECT`, `UNKNOWN_IDENTITY`), the error lines give the remedy: for example `secrets project identity <name> --mapping <path>` (or `--clear`), `secrets project forget <path>`, `--identity <name>` for one command, or a path with no link. The operator selects the remedy.
+When a command stops on an identity problem (`LINKED_MAPPING`, `MAPPING_CHANGED`, `OUTSIDE_PROJECT`, `DUPLICATE_PROJECT`, `UNKNOWN_IDENTITY`), the error lines give the remedy: for example `secrets project identity <name> --mapping <path>` (or `--clear`), `secrets project forget <path>`, `--identity <name>` for one command, or a path with no link. Apply the remedy only when it is clear and the task needs it, and report it. Else the operator selects the remedy ([[dev-knw-nsec-rules]] § Rule 12).
 
 ## The project index
 
@@ -178,11 +178,11 @@ secrets project forget ./apps/web         # a path: a secrets.toml or its folder
 - The states are `ok`, `missing` (the path does not exist), `linked` (the path has a symbolic link: its identity does not apply), and `duplicate` (another entry is for the same file). stderr adds the remedy for each kind.
 - `secrets doctor` has a section `Projects (projects.toml)`. It warns for each missing path (`→ when the project is gone, run secrets project forget <path>`) and for each duplicate entry (`→ run secrets project identity <name> --mapping <path> (or --clear): it makes the entries one entry`). It removes nothing.
 - `project add` takes a folder or one `secrets.toml`. It follows no symbolic link and does not enter hidden folders, `node_modules`, `dist`, `build`, and other build folders. It stops at 12 folders deep, 50000 folders, 15 seconds, or 1000 files, and adds the files that it found. A new entry has no identity, and a known entry keeps its identity. It prints `added`, `updated`, `known`, or `skipped <reason>` for each file ([[dev-knw-nsec-cli]] § `secrets project add`). An agent can run it.
-- `forget` removes all entries of one file. The path of a link removes only the entry of the link, never the entry of its target. When a word is a project name and also a relative path of another entry, `forget` refuses and removes nothing. An agent does not run `forget`: an entry can hold the project identity.
+- `forget` removes all entries of one file. The path of a link removes only the entry of the link, never the entry of its target. When a word is a project name and also a relative path of another entry, `forget` refuses and removes nothing. `forget` needs a reason in the task: an entry can hold the project identity ([[dev-knw-nsec-rules]] § Rule 5).
 
 ## Tags, environment sets, expiry dates, and the change log
 
-These are operator decisions. An agent shows the state and gives the commands ([[dev-knw-nsec-rules]] § Rule 13). The model is in [[dev-knw-nsec-model]] § Store projects and `shared`, § Declared environments, § Tags, § Expiry dates, and § The change log and moved refs.
+An agent can run each of these writes when the task needs it, and reports each one: the names, the environments, and the commit ([[dev-knw-nsec-rules]] § Rule 13). Before each store write, check for an inherited `SECRETS_GITLEAKS=0` ([[dev-knw-nsec-rules]] § Rule 10). A move that changes the refs of projects outside the task needs a question to the operator first. The model is in [[dev-knw-nsec-model]] § Store projects and `shared`, § Declared environments, § Tags, § Expiry dates, and § The change log and moved refs.
 
 ```sh
 secrets list --project shared                                  # the shared secrets and the projects that link to them
@@ -203,40 +203,45 @@ secrets expiry list --due                                      # the secrets tha
 secrets log --tag convex                                       # the change log of a tag, newest first
 ```
 
-- **A move breaks refs.** After `mv` (also a move to `shared`), the projects that use the old name have moved refs. On each machine, after `secrets store sync`, the operator (or an agent with the approval of the operator) runs `secrets refs --all`, then `secrets refs fix --all` (or binds the link), and commits the changed `secrets.toml` files.
+- **A move breaks refs.** After `mv` (also a move to `shared`), the projects that use the old name have moved refs. On each machine, after `secrets store sync`, run `secrets refs --all`, then `secrets refs fix --all --dry-run` and `secrets refs fix --all` (or bind the link). Then commit the changed `secrets.toml` files in each project repository.
 - **A ref can point only to `shared` or to the own project.** A value of one project that a second project needs moves to `shared` first. `bind` refuses a name of another project (`BAD_LINK`).
 - **Declared environments.** A secret gets a value only in an environment that it declares (`ENV_NOT_DECLARED`). `secrets env <name> <envs>` refuses a set that leaves a value outside it (`ENV_HAS_VALUE`): remove the value first. A value in an undeclared environment is not delivered, and `doctor` warns.
 - **The same value in other places.** `expiry set`, `expiry clear`, and `set --expires` also change the date of each other place (a name in an environment) with the same plaintext, inside the recipient group of the value: `dev` with `preview`, `prod` alone, `deploy` alone. The output names each place (`The same value is in <n> other place(s). Each gets the same date:`) and each store file that this machine does not open (`not read: <file> (…). Its values were not compared.`). `--all-groups` also compares the other groups that this machine opens: the commit then shows each member of the store that these places changed together. `--only` changes the one value. `--only` with `--all-groups` is refused. Each other place keeps its own warning window.
 - **Rotation.** An expiry warning means: replace the key at its provider, then `secrets set <name> --env <env> --expires <new date>`. A new value does not change the date. The warning window comes from the entry, else from the nearest tag record with `warn-days`, else 14 days.
-- **A store of the previous version.** It has lowercase path names and can have the records of its groups by provider. A store of the previous version (no `store.toml`: the store format 1) needs the migration: the guide is [[dev-knw-nsec-migrate_v2]]. No agent migrates a store or the secrets of a local repository.
+- **A store of the previous version.** It has lowercase path names and can have the records of its groups by provider. A store of the previous version (no `store.toml`: the store format 1) needs the migration: the guide is [[dev-knw-nsec-migrate_v2]]. An agent can run the migration when the task is the migration: the backup first, and a message to the operator before the apply ([[dev-knw-nsec-rules]] § Rule 13).
 - **The page.** The page of `secrets ui` shows the store projects in the side bar, the expiry badges, Activity (the change log), and Health (moved refs, removed refs, due and expired secrets), with "Fix the refs" and the expiry form. It does not show tags yet: use `secrets tag`.
 
 ## The vault
 
-The vault keeps free text that is not an environment variable: passwords, logins, recovery codes, private keys ([[dev-knw-nsec-model]] § The vault). Only the operator reads and writes a vault text. An agent never runs `vault show`, `vault edit`, or `vault set`, also when the operator asks ([[dev-knw-nsec-rules]] § Rule 14).
+The vault keeps free text that is not an environment variable: passwords, logins, recovery codes, private keys ([[dev-knw-nsec-model]] § The vault). An agent can run each vault command, and a vault text never reaches its context: `vault set` from a pipe, `vault show` only through a pseudo-terminal and a mask filter (counts only), and `vault edit` only with an editor program that prints nothing ([[dev-knw-nsec-rules]] § Rules 1 and 14). A step that shows a vault text on a screen, for example a login in a browser, needs the operator.
 
 ```sh
-secrets vault list                                   # names, groups, the last change, the access (an agent can run it)
-secrets vault edit aws/root-login                    # a new entry in group prod (the default), in your editor
+secrets vault list                                   # names, groups, the last change, the access
+secrets vault edit aws/root-login                    # a new entry in group prod (the default), in your editor (the operator)
 secrets vault edit test-accounts/stripe --group dev  # a new entry in group dev
-secrets vault set aws/root-login < file              # the text from a file or a pipe, byte for byte
-secrets vault show aws/root-login                    # the text, only on a terminal
-secrets vault show aws/root-login --copy             # the text to the clipboard; no text on the screen
+secrets vault set aws/root-login < file              # the text from a file or a pipe, byte for byte (an agent: only from a pipe)
+secrets vault show aws/root-login                    # the text, only on a terminal (the operator)
+secrets vault show aws/root-login --copy             # the text to the clipboard; no text on the screen (an agent: only when the operator asks)
 secrets vault mv aws/root-login aws/root             # rename (add --group dev to move it to the other group)
-secrets vault rm aws/root-login                      # Git history keeps the old versions
+secrets vault rm aws/root-login                      # Git history keeps the old versions (a reason in the task)
+
+# An agent: a generated text from a pipe, never seen
+openssl rand -base64 32 | tr -d '\n' | secrets vault set test-accounts/db-password --group dev
+# An agent: the entry has a text, counts only (Linux; on macOS: script -q /dev/null secrets vault show <entry> | awk …)
+script -qec 'secrets vault show aws/root-login' /dev/null | awk '{ n += length($0) + 1 } END { printf "masked: %d lines, %d bytes\n", NR, n }'
 ```
 
 - **Groups.** `dev` or `prod` (default `prod`). Only the machines of the group open the entry. A machine writes only the entries of its own groups.
 - **Not an environment.** `secrets pull` never writes a vault entry to `.env.local`. A value that a program reads from its environment goes into the store with `secrets set` and a `ref` entry, not into the vault.
-- **The exact bytes.** `vault set` keeps each byte of stdin, also a last line end (`echo pw | secrets vault set x` stores a line end; use `printf '%s' …`, or a file). The text is 1 byte to 64 KiB of UTF-8 with no NUL character (`BAD_VAULT_TEXT`). `vault set` refuses a terminal on stdin: type a text in `vault edit`. A file with the text is plaintext: delete it after the write (a deleted file can stay on an SSD).
-- **The screen.** `vault show` prints only to a terminal. It shows each control character as `\xNN` and each invisible format character as `\u{XXXX}`, with a line on stderr that counts them: `--copy` gives the exact bytes.
-- **The clipboard.** `vault show --copy` uses `pbcopy` (macOS), or `wl-copy`, `xclip`, or `xsel` (Linux, only with `WAYLAND_DISPLAY` or `DISPLAY` set). After 30 s, a background process clears the clipboard when it still holds the same text (it keeps only a hash). The copy line ends with `cleared in 30 s`, or with `not cleared` when there is no read tool (`pbpaste`, `wl-paste`, `xclip`, `xsel`).
-- **Edit.** `vault edit` saves only when the entry is still the version that the editor showed; else a conflict (exit 3). After each failure, the line `Your new text was not saved.`: copy the text again from its source.
-- **Recipients.** After `secrets recipient rm --rotate`, change each listed vault entry at its service (`rotate  vault/<group>  <name>  (secrets vault edit <name>)`), then save the new text with `secrets vault edit <name>`.
+- **The exact bytes.** `vault set` keeps each byte of stdin, also a last line end (`echo pw | secrets vault set x` stores a line end; use `printf '%s' …`, or a file). The text is 1 byte to 64 KiB of UTF-8 with no NUL character (`BAD_VAULT_TEXT`). `vault set` refuses a terminal on stdin: the operator types a text in `vault edit`. A file with the text is plaintext: the operator deletes it after the write (a deleted file can stay on an SSD). An agent never writes a vault text to a file ([[dev-knw-nsec-rules]] § Rule 2).
+- **The screen.** `vault show` prints only to a terminal. It shows each control character as `\xNN` and each invisible format character as `\u{XXXX}`, with a line on stderr that counts them: `--copy` gives the exact bytes. An agent gives it a pseudo-terminal only together with a mask filter, and never pipes the screen form into a program that needs the exact text.
+- **The clipboard.** An agent runs `--copy` only when the operator asks for the text on the clipboard, and never reads the clipboard ([[dev-knw-nsec-rules]] § Rule 14). `vault show --copy` uses `pbcopy` (macOS), or `wl-copy`, `xclip`, or `xsel` (Linux, only with `WAYLAND_DISPLAY` or `DISPLAY` set). After 30 s, a background process clears the clipboard when it still holds the same text (it keeps only a hash). The copy line ends with `cleared in 30 s`, or with `not cleared` when there is no read tool (`pbpaste`, `wl-paste`, `xclip`, `xsel`).
+- **Edit.** `vault edit` saves only when the entry is still the version that the editor showed; else a conflict (exit 3). After each failure, the line `Your new text was not saved.`: copy the text again from its source. An agent prefers `vault set` from a pipe, and runs `vault edit` only with `VISUAL` or `EDITOR` set to a program that changes the file and prints nothing ([[dev-knw-nsec-rules]] § Rule 5).
+- **Recipients.** After `secrets recipient rm --rotate`, change each listed vault entry at its service (`rotate  vault/<group>  <name>  (secrets vault edit <name>)`), then save the new text with `secrets vault edit <name>`, or with `secrets vault set <name>` from a pipe.
 
 ## The UI: `secrets ui`
 
-`secrets ui` starts a local web page for the operator. The page shows one store at a time: its projects, its store projects, the names of each environment, and the change log. A value stays hidden until the operator reveals it. The page can still change: this section gives only the facts that an agent needs to guide the operator. Agents never run `secrets ui` and never read values from it ([[dev-knw-nsec-rules]] § Rule 11). You can tell the operator about it, for example to set the missing values.
+`secrets ui` starts a local web page for the operator. The page shows one store at a time: its projects, its store projects, the names of each environment, and the change log. A value stays hidden until the operator reveals it. The page can still change: this section gives only the facts that an agent needs to guide the operator. Agents never run `secrets ui`, also when the operator asks, and never read values from it ([[dev-knw-nsec-rules]] § Rule 11). An agent does the same work with the commands of the CLI and masking. You can tell the operator about the page, for example to set a value that only the operator has.
 
 ```sh
 secrets ui [--identity <name>] [--no-open] [--idle <minutes>]
@@ -253,7 +258,7 @@ secrets ui [--identity <name>] [--no-open] [--idle <minutes>]
 - **The Vault view.** Vault in the side bar of the store opens its entries: a tree by the first part of the name, with the group, and a lock icon for an entry that the identity cannot open. The text stays hidden until Show; it hides again after 30 seconds, on a blur, and at a selection change. Copy puts the text on the clipboard with no reveal and clears it after 30 seconds while the page has focus. Each Show and Copy writes one line in `ui-reveal.log` first (`vault=<group> name=<name>`, never the text). Edit shows the text in a field; Save refuses when another machine changed the entry, and the page keeps the text in the field. Remove needs the typed name of the entry. The lock (idle or Lock) and Quit drop a shown text and a changed text with no question.
 - **Writes.** Each write of the page uses the write path of the CLI: the lock, the policy check, the secret scan, the commit, and the push. A write to `prod` or `deploy` needs the typed environment name. An import makes one store commit for each environment. The page changes `secrets.toml`, `secrets.local.toml`, and `.gitignore` with the code of the setup commands; it does not commit the project repository. The terminal shows one line for each write and each sync, with names only.
 - **A part of a write.** A write that changes the store and `secrets.toml` (an import with bind, an added variable, the removal of a variable, an Undo) can stop after one part. Then the page shows `Only a part of the change was saved.` (`PARTIAL_WRITE`) and offers "Undo the saved part" for 60 seconds. The terminal line names the store commits that stay and the file. The store commits stay pushed. To remove a variable, the page changes `secrets.toml` first and unsets the store values after it.
-- **A flagged store name.** The page cannot unset a store name that the secret detector flags, also not with "Remove the variable". The operator uses `secrets unset <name> --env <env>` in a terminal.
+- **A flagged store name.** The page cannot unset a store name that the secret detector flags, also not with "Remove the variable". Use `secrets unset <name> --env <env>` in a terminal (an agent or the operator; a reason in the task).
 - **Quit.** Ctrl-C in the terminal, Quit in the page, and a closed terminal stop the server.
 
 ## Store URL forms
